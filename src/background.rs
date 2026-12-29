@@ -254,8 +254,14 @@ impl Background {
                     });
                 }
                 crate::validate_image_size(&path)?;
-                let lines = crate::windows_ocr::recognize_lines(&path, &config.ocr_language)?;
-                let mut page = crate::layout::ImageLayout::build(&path, lines)?;
+                let hints = config.ocr_hint_languages();
+                let recognized = crate::windows_ocr::recognize_lines_with_hints(
+                    &path,
+                    &config.ocr_language,
+                    &hints,
+                    config.two_way,
+                )?;
+                let mut page = crate::layout::ImageLayout::build(&path, recognized.lines)?;
                 if cancelled.load(Ordering::Acquire) {
                     return Err("任务已由新的框选替换。".into());
                 }
@@ -278,6 +284,7 @@ impl Background {
                     translated_text: page.translated_text(),
                     layout: Some(std::sync::Arc::new(page)),
                     dictionary: None,
+                    ocr_language: recognized.language,
                 })
             };
             let result = translate().and_then(|result| {
@@ -319,6 +326,7 @@ impl Background {
                         translated_text,
                         layout: None,
                         dictionary: None,
+                        ocr_language: None,
                     },
                 ))
             });

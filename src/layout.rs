@@ -148,9 +148,20 @@ fn join_lines<'a>(lines: impl Iterator<Item = &'a str>) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
-/// Numbers, prices and single stray letters (often radio buttons or icons) stay as they are.
+/// Numbers, prices and single stray Latin letters (often radio buttons or icons) stay as they are,
+/// while a single CJK/Hangul character (such as "开", "关", "是") is still meaningful text.
 fn needs_translation(text: &str) -> bool {
-    text.chars().filter(|c| c.is_alphabetic()).count() >= 2
+    let mut letters = 0;
+    for c in text.chars().filter(|c| c.is_alphabetic()) {
+        if is_unspaced(c) {
+            return true;
+        }
+        letters += 1;
+        if letters >= 2 {
+            return true;
+        }
+    }
+    false
 }
 
 /// Scripts written without spaces between words.
@@ -456,6 +467,7 @@ mod tests {
         assert!(!needs_translation("1,000"));
         assert!(!needs_translation("o"));
         assert!(needs_translation("+ $25 / month"));
+        assert!(needs_translation("开"));
     }
 
     #[test]
